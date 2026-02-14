@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: firebase_hasura_postgres
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  hasura:
+    image: hasura/graphql-engine:latest
+    container_name: firebase_hasura_engine
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/postgres"
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_DEV_MODE: "true"
+      HASURA_GRAPHQL_ADMIN_SECRET: "myadminsecret"
+      HASURA_GRAPHQL_UNAUTHORIZED_ROLE: "anonymous"
+      # JWT Configuration - Update with your Firebase public key
+      # Format: {"type":"RS256","key":"-----BEGIN CERTIFICATE-----...-----END CERTIFICATE-----"}
+      # Get from: https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com
+      # HASURA_GRAPHQL_JWT_SECRET: '{"type":"RS256","key":"your_firebase_public_key_here"}'
+
+volumes:
+  postgres_data:
+    driver: local
+
+# Instructions:
+# 1. Copy your Firebase public key from Google's metadata endpoint
+# 2. Uncomment and update the HASURA_GRAPHQL_JWT_SECRET line above
+# 3. Run: docker-compose up -d
+# 4. Access: http://localhost:8080
+# 5. Connect to Postgres: psql -h localhost -U postgres
